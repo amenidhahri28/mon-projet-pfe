@@ -1,0 +1,65 @@
+﻿name: agri_smart
+description: "Application mobile intelligente pour diagnostiquer les maladies des plantes"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.10.1 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  # UI & Icônes
+  cupertino_icons: ^1.0.8
+  flutter_svg: ^2.0.9
+  
+  # Images & Appareil photo
+  image_picker: ^1.0.7
+  image: ^4.1.7
+  
+  # Base de données locale
+  sqflite: ^2.3.2
+  path_provider: ^2.1.2
+  shared_preferences: ^2.2.2
+  path: ^1.8.3
+  
+  # Localisation & Maps
+  google_maps_flutter: ^2.5.3
+  geolocator: ^14.0.2
+  
+  # Utilitaires
+  intl: ^0.20.2
+  provider: ^6.1.1
+  url_launcher: ^6.2.5
+  http: ^1.2.2
+  
+  # Authentification
+  google_sign_in: ^6.1.5
+  flutter_facebook_auth: ^6.0.4
+  sign_in_with_apple: ^5.0.0
+  jwt_decoder: ^2.0.1
+  crypto: ^3.0.3
+  flutter_secure_storage: ^9.0.0
+  
+  # 🤖 INTELLIGENCE ARTIFICIELLE (IA)
+  # Google ML Kit pour reconnaissance d'objets (version compatible)
+  google_ml_kit: ^0.18.0
+  
+  # TensorFlow Lite pour le modèle PlantVillage
+  tflite_flutter: ^0.10.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  
+  assets:
+    - assets/images/
+    - assets/icons/
+    # 🤖 IA - Modèle PlantVillage
+    - assets/model.tflite
+    - assets/labels.txt

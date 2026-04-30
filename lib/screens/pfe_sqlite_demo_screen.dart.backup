@@ -1,0 +1,394 @@
+import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
+import 'dart:io';
+
+class PfeSqliteDemoScreen extends StatefulWidget {
+  const PfeSqliteDemoScreen({super.key});
+
+  @override
+  State<PfeSqliteDemoScreen> createState() => _PfeSqliteDemoScreenState();
+}
+
+class _PfeSqliteDemoScreenState extends State<PfeSqliteDemoScreen> {
+  bool _isLoading = false;
+  String _statsInfo = '';
+  String _tableData = '';
+  String _selectedTable = 'diagnostics';
+
+  Future<void> _showDatabaseStats() async {
+    setState(() {
+      _isLoading = true;
+      _statsInfo = '';
+      _tableData = '';
+    });
+
+    try {
+      final databasesPath = await getDatabasesPath();
+      final dir = Directory(databasesPath);
+      
+      String info = "?? STATISTIQUES SQLITE - PFE\n";
+      info += "------------------------------------\n\n";
+      info += "?? Emplacement: \$databasesPath\n\n";
+      
+      if (await dir.exists()) {
+        final files = await dir.list().toList();
+        int dbCount = 0;
+        
+        for (var file in files) {
+          if (file.path.endsWith('.db')) {
+            dbCount++;
+            info += "\${dbCount}. ?? FICHIER: \${file.path.split('/').last}\n";
+            info += "   ?? Taille: \${(await File(file.path).length() / 1024).toStringAsFixed(2)} KB\n";
+            
+            try {
+              final db = await openDatabase(file.path);
+              
+              // Structure des tables
+              final tables = await db.rawQuery(
+                "SELECT name, sql FROM sqlite_master WHERE type='table' ORDER BY name"
+              );
+              
+              info += "   ?? TABLES (\${tables.length}):\n";
+              
+              List<String> tableNames = [];
+              
+              for (var table in tables) {
+                final tableName = table['name'] as String;
+                tableNames.add(tableName);
+                
+                // Nombre d'enregistrements
+                final countResult = await db.rawQuery(
+                  'SELECT COUNT(*) as count FROM "\$tableName"'
+                );
+                final count = countResult.first['count'] as int;
+                
+                // Colonnes
+                final columns = await db.rawQuery('PRAGMA table_info("\$tableName")');
+                
+                info += "   +- ?? \${tableName}\n";
+                info += "      +- Structure: \${table['sql']}\n";
+                info += "      +- Enregistrements: \$count\n";
+                info += "      +- Colonnes (\${columns.length}): ";
+                
+                for (var col in columns) {
+                  info += "\${col['name']} (\${col['type']}), ";
+                }
+                info = info.substring(0, info.length - 2) + "\n";
+              }
+              
+              // Stocker les noms de tables pour la sélection
+              if (tableNames.isNotEmpty) {
+                _selectedTable = tableNames.first;
+              }
+              
+              await db.close();
+            } catch (e) {
+              info += "   ? Erreur: \$e\n";
+            }
+            
+            info += "\n";
+          }
+        }
+        
+        if (dbCount == 0) {
+          info += "?? Aucun fichier .db trouvé\n";
+        }
+      }
+      
+      if (mounted) {
+        setState(() {
+          _statsInfo = info;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      _statsInfo = '? Erreur: \$e';
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _showRealTableData(String tableName) async {
+    setState(() {
+      _isLoading = true;
+      _tableData = '';
+    });
+
+    try {
+      final databasesPath = await getDatabasesPath();
+      final dir = Directory(databasesPath);
+      
+      String data = "?? DONNÉES RÉELLES - TABLE: \$tableName\n";
+      data += "---------------------------------------\n\n";
+      
+      if (await dir.exists()) {
+        final files = await dir.list().toList();
+        
+        for (var file in files) {
+          if (file.path.endsWith('.db')) {
+            data += "?? Fichier: \${file.path.split('/').last}\n\n";
+            
+            try {
+              final db = await openDatabase(file.path);
+              
+              // Vérifier si la table existe
+              final tableExists = await db.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='\$tableName'"
+              );
+              
+              if (tableExists.isEmpty) {
+                data += "? Table '\$tableName' non trouvée dans ce fichier\n\n";
+                await db.close();
+                continue;
+              }
+              
+              // Récupérer TOUTES les données
+              final allData = await db.query(tableName);
+              
+              data += "?? Total: \${allData.length} enregistrements\n\n";
+              
+              if (allData.isEmpty) {
+                data += "?? Table vide\n";
+              } else {
+                // Afficher chaque enregistrement avec formatage
+                for (int i = 0; i < allData.length; i++) {
+                  final row = allData[i];
+                  data += "\${i+1}. ?? ENREGISTREMENT #\${row['id'] ?? i+1}\n";
+                  
+                  for (var key in row.keys) {
+                    final value = row[key];
+                    if (value != null) {
+                      data += "   • \$key: \$value\n";
+                    }
+                  }
+                  data += "\n";
+                }
+              }
+              
+              await db.close();
+            } catch (e) {
+              data += "? Erreur lecture: \$e\n\n";
+            }
+          }
+        }
+      }
+      
+      if (mounted) {
+        setState(() {
+          _tableData = data;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      _tableData = '? Erreur: \$e';
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _showDatabaseStats();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('PFE - SQLite Démo'),
+        backgroundColor: Colors.purple,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _showDatabaseStats,
+            tooltip: 'Actualiser',
+          ),
+        ],
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Titre
+                  Card(
+                    color: Colors.purple[50],
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        children: [
+                          const Icon(Icons.school, size: 50, color: Colors.purple),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'DÉMONSTRATION PFE',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.purple,
+                            ),
+                          ),
+                          const Text('Base de données SQLite - AgriSmart'),
+                        ],
+                      ),
+                    ),
+                  ),
+                  
+                  const SizedBox(height: 20),
+                  
+                  // Boutons d'action
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        children: [
+                          const Text(
+                            '?? ACTIONS',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  icon: const Icon(Icons.bar_chart),
+                                  label: const Text('Statistiques'),
+                                  onPressed: _showDatabaseStats,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  icon: const Icon(Icons.table_chart),
+                                  label: const Text('Données'),
+                                  onPressed: () => _showRealTableData(_selectedTable),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Cliquez sur "Statistiques" pour voir la structure',
+                            style: TextStyle(fontSize: 12, color: Colors.grey),
+                            textAlign: TextAlign.center,
+                          ),
+                          const Text(
+                            'Cliquez sur "Données" pour voir le contenu réel',
+                            style: TextStyle(fontSize: 12, color: Colors.grey),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  
+                  const SizedBox(height: 20),
+                  
+                  // Affichage des résultats
+                  if (_statsInfo.isNotEmpty)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              '?? STATISTIQUES',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: Colors.blue.shade200),
+                                borderRadius: BorderRadius.circular(8),
+                                color: Colors.blue[50],
+                              ),
+                              child: SelectableText(
+                                _statsInfo,
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  
+                  if (_tableData.isNotEmpty)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              '?? DONNÉES RÉELLES',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: Colors.green.shade200),
+                                borderRadius: BorderRadius.circular(8),
+                                color: Colors.green[50],
+                              ),
+                              child: SelectableText(
+                                _tableData,
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  
+                  const SizedBox(height: 30),
+                  
+                  // Note pour le professeur
+                  Card(
+                    color: Colors.amber[50],
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            '????? POUR LE PROFESSEUR',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.amber,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text('• Statistiques: Structure de la base, tables, colonnes'),
+                          const Text('• Données: Contenu réel des tables (ex: diagnostics)'),
+                          const Text('• Persistance: Données stockées localement sur l\'appareil'),
+                          const Text('• Architecture: SQLite pour le stockage hors ligne'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}

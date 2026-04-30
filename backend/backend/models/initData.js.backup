@@ -1,0 +1,77 @@
+const User = require('./User');
+const Message = require('./Message');
+const Notification = require('./Notification');
+const bcrypt = require('bcryptjs');
+
+async function initData() {
+  console.log('🔧 Initialisation des données...');
+  
+  try {
+    // 1. Créer l'admin
+    const adminEmail = 'amenidhahri2@gmail.com';
+    const adminExists = await User.findOne({ email: adminEmail });
+    
+    if (!adminExists) {
+      const hashedPassword = await bcrypt.hash('amenidhahri2', 10);
+      await User.create({
+        email: adminEmail,
+        password: hashedPassword,
+        nom: 'Administrateur',
+        role: 'admin'
+      });
+      console.log('✅ Admin créé: amenidhahri2@gmail.com / amenidhahri2');
+    } else {
+      console.log('ℹ️ Admin existe déjà');
+    }
+
+    // 2. Créer un message de test
+    const msgCount = await Message.countDocuments();
+    if (msgCount === 0) {
+      await Message.create({
+        subject: 'Message de test',
+        message: 'Ceci est un message de test pour vérifier que les messages fonctionnent correctement.',
+        fromUserId: 'test123',
+        fromUserName: 'Utilisateur Test',
+        fromUserEmail: 'test@agrismart.com',
+        receivedByAdmin: false
+      });
+      console.log('✅ Message de test créé');
+    } else {
+      console.log(`ℹ️ ${msgCount} message(s) existent déjà`);
+    }
+
+    // 3. Créer des notifications de test
+    const notifCount = await Notification.countDocuments();
+    if (notifCount === 0) {
+      await Notification.create([
+        {
+          title: 'Bienvenue sur AgriSmart',
+          message: 'Découvrez nos outils de diagnostic des maladies des plantes',
+          type: 'info',
+          isSent: true
+        },
+        {
+          title: 'Alerte Mildiou',
+          message: 'Risque élevé de mildiou cette semaine. Traitez vos tomates',
+          type: 'urgent',
+          isSent: true
+        },
+        {
+          title: 'Conseil saisonnier',
+          message: 'Printemps: moment idéal pour planter vos légumes',
+          type: 'saisonnier',
+          isSent: true
+        }
+      ]);
+      console.log('✅ 3 Notifications de test créées');
+    } else {
+      console.log(`ℹ️ ${notifCount} notification(s) existent déjà`);
+    }
+    
+    console.log('✅ Initialisation terminée');
+  } catch (error) {
+    console.error('❌ Erreur lors de l\'initialisation:', error.message);
+  }
+}
+
+module.exports = initData;

@@ -1,0 +1,192 @@
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const dotenv = require('dotenv');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+
+dotenv.config();
+
+const app = express();
+
+// Middleware
+app.use(cors({ origin: '*', credentials: true }));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// ==================== MODÈLES ====================
+
+// Modèle User
+const userSchema = new mongoose.Schema({
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+  password: { type: String, required: true },
+  nom: { type: String, required: true },
+  prenom: { type: String },
+  role: { type: String, enum: ['user', 'admin'], default: 'user' },
+  createdAt: { type: Date, default: Date.now }
+});
+const User = mongoose.model('User', userSchema);
+
+// Modèle Message
+const messageSchema = new mongoose.Schema({
+  subject: { type: String, required: true },
+  message: { type: String, required: true },
+  fromUserId: { type: String, required: true },
+  fromUserName: { type: String, required: true },
+  fromUserEmail: { type: String, required: true },
+  receivedByAdmin: { type: Boolean, default: false },
+  createdAt: { type: Date, default: Date.now }
+});
+const Message = mongoose.model('Message', messageSchema);
+
+// Modèle Notification
+const notificationSchema = new mongoose.Schema({
+  title: { type: String, required: true },
+  message: { type: String, required: true },
+  type: { type: String, enum: ['info', 'urgent', 'saisonnier'], default: 'info' },
+  createdAt: { type: Date, default: Date.now }
+});
+const Notification = mongoose.model('Notification', notificationSchema);
+
+// ==================== ROUTES ====================
+
+// Auth - Register
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const { email, password, nom, prenom } = req.body;
+    const existing = await User.findOne({ email });
+    if (existing) return res.status(400).json({ success: false, error: 'Email déjà utilisé' });
+    
+    const hashed = await bcrypt.hash(password, 10);
+    const user = new User({ email, password: hashed, nom, prenom, role: email === 'amenidhahri2@gmail.com' ? 'admin' : 'user' });
+    await user.save();
+    
+    const token = jwt.sign({ id: user._id, email: user.email, role: user.role }, process.env.JWT_SECRET || 'agrismart_secret', { expiresIn: '7d' });
+    res.json({ success: true, token, user: { id: user._id, email: user.email, nom: user.nom, role: user.role } });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Auth - Login
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    const user = await User.findOne({ email });
+    if (!user) return res.status(400).json({ success: false, error: 'Email ou mot de passe incorrect' });
+    
+    const isValid = await bcrypt.compare(password, user.password);
+    if (!isValid) return res.status(400).json({ success: false, error: 'Email ou mot de passe incorrect' });
+    
+    const token = jwt.sign({ id: user._id, email: user.email, role: user.role }, process.env.JWT_SECRET || 'agrismart_secret', { expiresIn: '7d' });
+    res.json({ success: true, token, user: { id: user._id, email: user.email, nom: user.nom, role: user.role } });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Admin - Récupérer les messages des utilisateurs
+app.get('/api/notifications/admin/messages', async (req, res) => {
+  try {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (!token) return res.status(401).json({ success: false, error: 'Non autorisé' });
+    
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'agrismart_secret');
+    if (decoded.role !== 'admin') return res.status(403).json({ success: false, error: 'Accès refusé' });
+    
+    const messages = await Message.find().sort({ createdAt: -1 });
+    res.json({ success: true, notifications: messages });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Utilisateur - Récupérer ses notifications
+app.get('/api/notifications/me', async (req, res) => {
+  try {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (!token) return res.status(401).json({ success: false, error: 'Non autorisé' });
+    
+    jwt.verify(token, process.env.JWT_SECRET || 'agrismart_secret');
+    const notifications = await Notification.find().sort({ createdAt: -1 });
+    res.json({ success: true, notifications });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Envoyer un message à l'admin
+app.post('/api/messages', async (req, res) => {
+  try {
+    const { subject, message, fromUserId, fromUserName, fromUserEmail } = req.body;
+    const newMessage = new Message({ subject, message, fromUserId, fromUserName, fromUserEmail });
+    await newMessage.save();
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Route test
+app.get('/', (req, res) => {
+  res.json({ message: 'API AgriSmart opérationnelle', version: '1.0.0' });
+});
+
+// ==================== INITIALISATION DES DONNÉES ====================
+async function initData() {
+  console.log('🔧 Initialisation des données...');
+  
+  // Créer admin
+  const adminExists = await User.findOne({ email: 'amenidhahri2@gmail.com' });
+  if (!adminExists) {
+    const hashed = await bcrypt.hash('amenidhahri2', 10);
+    await User.create({ email: 'amenidhahri2@gmail.com', password: hashed, nom: 'Admin', role: 'admin' });
+    console.log('✅ Admin créé: amenidhahri2@gmail.com / amenidhahri2');
+  } else {
+    console.log('ℹ️ Admin existe déjà');
+  }
+  
+  // Créer message test
+  const msgCount = await Message.countDocuments();
+  if (msgCount === 0) {
+    await Message.create({
+      subject: 'Message de test',
+      message: 'Ceci est un message de test pour vérifier que les messages fonctionnent.',
+      fromUserId: 'test123',
+      fromUserName: 'Utilisateur Test',
+      fromUserEmail: 'test@agrismart.com'
+    });
+    console.log('✅ Message test créé');
+  }
+  
+  // Créer notifications test
+  const notifCount = await Notification.countDocuments();
+  if (notifCount === 0) {
+    await Notification.create([
+      { title: 'Bienvenue sur AgriSmart', message: 'Découvrez nos outils de diagnostic', type: 'info' },
+      { title: 'Alerte Mildiou', message: 'Risque élevé de mildiou cette semaine', type: 'urgent' },
+      { title: 'Conseil saisonnier', message: 'Printemps: moment idéal pour planter', type: 'saisonnier' }
+    ]);
+    console.log('✅ 3 Notifications test créées');
+  }
+  
+  console.log('✅ Initialisation terminée');
+}
+
+// ==================== DÉMARRAGE ====================
+mongoose.connect(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/agrismart')
+  .then(async () => {
+    console.log('✅ Connecté à MongoDB');
+    await initData();
+    
+    const PORT = process.env.PORT || 5000;
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`🚀 Serveur démarré sur http://0.0.0.0:${PORT}`);
+      console.log(`📱 Accessible sur http://192.168.100.31:${PORT}`);
+      console.log(`📝 API disponible sur http://192.168.100.31:${PORT}/api/auth`);
+    });
+  })
+  .catch(err => {
+    console.error('❌ MongoDB:', err.message);
+    process.exit(1);
+  });

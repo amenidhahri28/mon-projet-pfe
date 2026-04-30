@@ -1,0 +1,48 @@
+const mongoose = require('mongoose');
+
+const userSchema = new mongoose.Schema({
+  email: { 
+    type: String, 
+    required: true, 
+    unique: true,
+    lowercase: true,
+    trim: true
+  },
+  password: { 
+    type: String, 
+    required: true 
+  },
+  nom: { 
+    type: String, 
+    required: true 
+  },
+  prenom: { 
+    type: String 
+  },
+  photoURL: { 
+    type: String,
+    default: null
+  },
+  createdAt: { 
+    type: Date, 
+    default: Date.now 
+  },
+  lastLogin: { 
+    type: Date 
+  },
+  role: { 
+    type: String, 
+    enum: ['user', 'admin'], 
+    default: 'user' 
+  }
+});
+
+// Supprimer le mot de passe lors de la conversion en JSON
+userSchema.set('toJSON', {
+  transform: function(doc, ret) {
+    delete ret.password;
+    return ret;
+  }
+});
+
+module.exports = mongoose.model('User', userSchema);

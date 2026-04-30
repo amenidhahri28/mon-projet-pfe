@@ -1,0 +1,78 @@
+name: agri_smart_v2
+description: Application mobile intelligente pour diagnostiquer les maladies des plantes
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  flutter_localizations:
+    sdk: flutter
+
+  # UI
+  cupertino_icons: ^1.0.8
+  
+  # Images
+  image_picker: ^1.0.7
+  image: ^4.1.7
+  
+  # Base de données
+  sqflite: ^2.3.2
+  path_provider: ^2.1.2
+  shared_preferences: ^2.2.2
+  path: ^1.8.3
+  
+  # Cartes et géolocalisation
+  flutter_map: ^6.1.0
+  latlong2: ^0.9.0
+  geolocator: ^14.0.2
+  
+  # Utilitaires
+  intl: ^0.20.2
+  provider: ^6.1.1
+  
+  # SVG et URLs
+  flutter_svg: ^2.0.9
+  url_launcher: ^6.3.0
+  
+  # API
+  http: ^1.2.2
+  
+  # Authentification
+  google_sign_in: ^7.2.0
+  flutter_facebook_auth: ^7.1.5
+  sign_in_with_apple: ^7.0.1
+  
+  # Sécurité
+  jwt_decoder: ^2.0.1
+  crypto: ^3.0.3
+  flutter_secure_storage: ^9.0.0
+  
+  # Partage
+  share_plus: ^10.1.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.3
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+    - assets/images/logo.png
+    - assets/icons/
+    - assets/model.tflite
+    - assets/labels.txt
+
+flutter_icons:
+  android: true
+  ios: false
+  image_path: "assets/images/logo.png"

@@ -1,0 +1,15 @@
+import 'package:flutter/material.dart';
+import 'logout_screen.dart';
+import 'pfe_sqlite_demo_screen.dart';
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('AgriSmart')),
+      body: Center(child: Text('Home Screen - PFE Demo')),
+    );
+  }
+}

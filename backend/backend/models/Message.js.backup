@@ -1,0 +1,34 @@
+const mongoose = require('mongoose');
+
+const messageSchema = new mongoose.Schema({
+  subject: { 
+    type: String, 
+    required: true 
+  },
+  message: { 
+    type: String, 
+    required: true 
+  },
+  fromUserId: { 
+    type: String, 
+    required: true 
+  },
+  fromUserName: { 
+    type: String, 
+    required: true 
+  },
+  fromUserEmail: { 
+    type: String, 
+    required: true 
+  },
+  receivedByAdmin: { 
+    type: Boolean, 
+    default: false 
+  },
+  createdAt: { 
+    type: Date, 
+    default: Date.now 
+  }
+});
+
+module.exports = mongoose.model('Message', messageSchema);
